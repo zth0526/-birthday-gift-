@@ -71,6 +71,18 @@ h1{margin-top:12px;font-size:32px;line-height:1.2;font-weight:800;letter-spacing
 .replyBtn{display:block;margin:18px auto 2px;padding:9px 22px;font-size:13px;letter-spacing:2px;color:#ffdcb5;background:linear-gradient(160deg,rgba(255,205,150,.16),rgba(255,140,90,.1));border:1px solid rgba(255,190,140,.5);border-radius:999px;cursor:pointer;font-family:inherit;transition:box-shadow .2s ease,transform .15s ease}
 .replyBtn:hover{box-shadow:0 0 18px rgba(255,170,110,.3)}
 .replyBtn:active{transform:scale(.97)}
+.replyPad{display:none;margin:14px auto 4px;max-width:340px;text-align:left}
+.replyPad.show{display:block}
+.replyPad textarea{width:100%;box-sizing:border-box;min-height:78px;padding:10px 12px;font:inherit;font-size:13.5px;line-height:1.7;color:#fff3dd;background:rgba(18,12,28,.72);border:1px solid rgba(255,190,140,.4);border-radius:12px;resize:vertical;outline:none}
+.replyPad textarea:focus{border-color:rgba(255,200,150,.75);box-shadow:0 0 14px rgba(255,170,110,.22)}
+.replyPad textarea::placeholder{color:rgba(255,240,220,.35)}
+.padOps{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.padOps button{padding:7px 16px;font:inherit;font-size:12.5px;letter-spacing:1px;border-radius:999px;cursor:pointer;border:1px solid rgba(255,190,140,.5);color:#ffdcb5;background:rgba(255,205,150,.1)}
+.padOps .padSend{background:linear-gradient(160deg,rgba(255,205,150,.3),rgba(255,140,90,.2));color:#fff2e0}
+.padTip{margin-top:7px;text-align:center;font-size:11.5px;letter-spacing:.5px;color:rgba(255,240,220,.35)}
+.myWord{display:none;margin:12px 2px 2px;padding:10px 12px;border-left:2px solid rgba(255,190,140,.55);background:rgba(255,205,150,.07);border-radius:0 10px 10px 0;font-size:13.5px;line-height:1.75;color:#ffe9cf;white-space:pre-wrap;word-break:break-word}
+.myWord.show{display:block}
+.myWord .who{display:block;margin-bottom:4px;font-size:11.5px;letter-spacing:1.5px;color:rgba(255,200,150,.7)}
 .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,14px);max-width:78vw;padding:12px 20px;border-radius:14px;background:rgba(20,14,30,.94);border:1px solid rgba(255,220,160,.35);box-shadow:0 0 30px rgba(255,180,120,.18);color:#fff3dd;font-size:14px;line-height:1.6;text-align:center;opacity:0;pointer-events:none;transition:opacity .35s ease,transform .35s ease;z-index:60}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .close{position:absolute;right:12px;top:10px;width:32px;height:32px;border:0;background:transparent;color:#aaa;font-size:22px;cursor:pointer}
@@ -384,7 +396,13 @@ go.addEventListener("click",function(e){ e.stopPropagation(); exit(); });
     <p>素纸一张，装不下千言，仅表寸心。</p>
     <p>安乐无忧！</p>
     <p class="sign">你的世界</p>
-    <button class="replyBtn" data-msg="我记住啦，谢谢你 ♡">回一句话</button>
+    <button class="replyBtn" data-target="modal">回一句话</button>
+    <div class="replyPad" id="padmodal">
+      <textarea id="tamodal" maxlength="140" placeholder="写一句想对 TA 说的话…"></textarea>
+      <div class="padOps"><button class="padSend" data-target="modal">递回去</button><button class="padCancel" data-target="modal">先不写</button></div>
+      <div class="padTip">最多 140 字，写完会留在这封信里</div>
+    </div>
+    <p class="myWord" id="wordmodal"></p>
   </div>
 </div>
 <div class="modal letter" id="modal2">
@@ -400,7 +418,13 @@ go.addEventListener("click",function(e){ e.stopPropagation(); exit(); });
     <p>预祝大王和我有数不尽的鲜花和浪漫。</p>
     <p>祝好，再数不尽的明天！</p>
     <p class="sign">替你记着这一天的人</p>
-    <button class="replyBtn" data-msg="我记住啦，也谢谢你替我记着这一天 ♡">回一句话</button>
+    <button class="replyBtn" data-target="modal2">回一句话</button>
+    <div class="replyPad" id="padmodal2">
+      <textarea id="tamodal2" maxlength="140" placeholder="写一句想对 TA 说的话…"></textarea>
+      <div class="padOps"><button class="padSend" data-target="modal2">递回去</button><button class="padCancel" data-target="modal2">先不写</button></div>
+      <div class="padTip">最多 140 字，写完会留在这封信里</div>
+    </div>
+    <p class="myWord" id="wordmodal2"></p>
   </div>
 </div>
 <script>void 0,
@@ -447,9 +471,60 @@ function showToast(t, ms){
   var el = $("toast"); el.textContent = t; el.classList.add("show");
   clearTimeout(showToast._t); showToast._t = setTimeout(function(){ el.classList.remove("show"); }, ms || 3000);
 }
+/* ---------- 回一句话：客人自己填写，存在本机，可反复修改 ---------- */
+var REPLY_MAX = 140;
+function replyKey(t){ return "bday-reply-" + t; }
+function loadReply(t){ try{ return localStorage.getItem(replyKey(t)) || ""; }catch(e){ return ""; } }
+function saveReply(t, v){ try{ if (v) localStorage.setItem(replyKey(t), v); else localStorage.removeItem(replyKey(t)); }catch(e){} }
+function paintReply(t){
+  var w = $("word" + t), btn = document.querySelector('.replyBtn[data-target="' + t + '"]');
+  var v = loadReply(t);
+  if (!w || !btn) return;
+  if (v){
+    w.textContent = "";
+    var who = document.createElement("span"); who.className = "who"; who.textContent = "你的回话";
+    w.appendChild(who); w.appendChild(document.createTextNode(v));
+    w.classList.add("show"); btn.textContent = "改一句";
+  } else {
+    w.textContent = ""; w.classList.remove("show"); btn.textContent = "回一句话";
+  }
+}
+function togglePad(t){
+  var pad = $("pad" + t), ta = $("ta" + t);
+  if (!pad || !ta) return;
+  if (pad.classList.contains("show")){ pad.classList.remove("show"); return; }
+  ta.value = loadReply(t);
+  pad.classList.add("show");
+  setTimeout(function(){ try{ ta.focus(); }catch(e){} }, 60);
+}
 Array.prototype.forEach.call(document.querySelectorAll(".replyBtn"), function(b){
-  b.addEventListener("click", function(e){ e.stopPropagation(); showToast(b.getAttribute("data-msg") || "我记住啦 ♡"); });
+  b.addEventListener("click", function(e){ e.stopPropagation(); togglePad(b.getAttribute("data-target")); });
 });
+Array.prototype.forEach.call(document.querySelectorAll(".padSend"), function(b){
+  b.addEventListener("click", function(e){
+    e.stopPropagation();
+    var t = b.getAttribute("data-target"), ta = $("ta" + t);
+    var v = (ta.value || "").replace(/\s+$/,"").replace(/^\s+/,"");
+    if (!v){ showToast("还没写呢，写一句再递给我呀"); return; }
+    if (v.length > REPLY_MAX) v = v.slice(0, REPLY_MAX);
+    saveReply(t, v); $("pad" + t).classList.remove("show"); paintReply(t);
+    showToast("收到啦，这句话会一直留在这封信里 ♡");
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll(".padCancel"), function(b){
+  b.addEventListener("click", function(e){ e.stopPropagation(); $("pad" + b.getAttribute("data-target")).classList.remove("show"); });
+});
+/* Ctrl+Enter 也能递回去 */
+Array.prototype.forEach.call(document.querySelectorAll(".replyPad textarea"), function(ta){
+  ta.addEventListener("keydown", function(e){
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+      e.preventDefault();
+      var t = ta.id.replace(/^ta/, "");
+      document.querySelector('.padSend[data-target="' + t + '"]').click();
+    }
+  });
+});
+paintReply("modal"); paintReply("modal2");
 $("letterBtn").addEventListener("click", function(e){ e.stopPropagation(); openBox($("askModal")); });
 $("askClose").addEventListener("click", function(){ closeBox($("askModal")); });
 $("optYes").addEventListener("click", function(e){ e.stopPropagation(); closeBox($("askModal")); setTimeout(function(){ openBox($("modal")); }, 250); });
