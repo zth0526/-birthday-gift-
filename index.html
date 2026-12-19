@@ -473,6 +473,17 @@ function showToast(t, ms){
 }
 /* ---------- 回一句话：客人自己填写，存在本机，可反复修改 ---------- */
 var REPLY_MAX = 140;
+/* 回话推送到作者微信（Server酱 Turbo）。留空则不推送，只存在本机。 */
+var PUSH_TOKEN = "SCT504002Ttb20zhdbOFPNLwnmhA2RawUY";
+function pushReply(t, v){
+  if (!PUSH_TOKEN) return;
+  var which = (t === "modal") ? "「记得呀」那封长信" : "「忘了欸」那封短信";
+  var title = "生日信收到一句回话";
+  var content = "来自" + which + "\n\n> " + v.replace(/\n/g, "\n> ") + "\n\n—— " + new Date().toLocaleString("zh-CN");
+  var url = "https://sctapi.ftqq.com/" + encodeURIComponent(PUSH_TOKEN) + ".send?title="
+    + encodeURIComponent(title) + "&desp=" + encodeURIComponent(content) + "&_=" + Date.now();
+  try { var im = new Image(); im.src = url; } catch(e){}
+}
 function replyKey(t){ return "bday-reply-" + t; }
 function loadReply(t){ try{ return localStorage.getItem(replyKey(t)) || ""; }catch(e){ return ""; } }
 function saveReply(t, v){ try{ if (v) localStorage.setItem(replyKey(t), v); else localStorage.removeItem(replyKey(t)); }catch(e){} }
@@ -508,7 +519,8 @@ Array.prototype.forEach.call(document.querySelectorAll(".padSend"), function(b){
     if (!v){ showToast("还没写呢，写一句再递给我呀"); return; }
     if (v.length > REPLY_MAX) v = v.slice(0, REPLY_MAX);
     saveReply(t, v); $("pad" + t).classList.remove("show"); paintReply(t);
-    showToast("收到啦，这句话会一直留在这封信里 ♡");
+    pushReply(t, v);
+    showToast(PUSH_TOKEN ? "递出去啦，这句话已经飞到她那里 ♡" : "收到啦，这句话会一直留在这封信里 ♡");
   });
 });
 Array.prototype.forEach.call(document.querySelectorAll(".padCancel"), function(b){
